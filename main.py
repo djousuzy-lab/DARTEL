@@ -1,4 +1,9 @@
-﻿import sys
+import os
+import sys
+
+# Force le dossier courant dans sys.path (utile en exe PyInstaller)
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
 from PySide6.QtWidgets import QApplication
 from splash import SplashScreen
 from main_window import MainWindow
