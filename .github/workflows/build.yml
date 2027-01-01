@@ -25,7 +25,6 @@ jobs:
             exit 1
           }
           Write-Host "Tous les fichiers critiques sont présents."
-          Get-ChildItem assets -Recurse | Select-Object FullName
 
       - name: Installer Python
         uses: actions/setup-python@v5
@@ -37,6 +36,10 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
           pip install pyinstaller
+
+      - name: Test rapide des imports avant build
+        run: |
+          python main.py --test
 
       - name: Nettoyer les anciens builds
         run: |
@@ -57,7 +60,7 @@ jobs:
             --add-data "assets;assets" `
             main.py
 
-      - name: Vérifier que les modules et le logo sont dans le build
+      - name: Vérifier la présence des fichiers dans le build
         run: |
           $ok = $true
           if (-not (Test-Path "dist/DARTEL/_internal/assets/logo.png")) {
@@ -69,11 +72,33 @@ jobs:
             $ok = $false
           }
           if (-not $ok) {
-            Write-Host "=== Contenu de dist/DARTEL ==="
             Get-ChildItem -Recurse dist/DARTEL -Depth 2 | Select-Object FullName
             exit 1
           }
-          Write-Host "Build vérifié : logo.png et PySide6 présents."
+          Write-Host "Fichiers du build OK."
+
+      - name: TEST FINAL — lancer l'exe en mode --test
+        run: |
+          $exe = "dist\DARTEL\DARTEL.exe"
+          if (-not (Test-Path $exe)) {
+            Write-Error "DARTEL.exe introuvable après le build"
+            exit 1
+          }
+          Write-Host "Lancement de $exe --test ..."
+          $output = & $exe --test 2>&1
+          $code = $LASTEXITCODE
+          Write-Host "--- Sortie de l'exe ---"
+          Write-Host ($output | Out-String)
+          Write-Host "--- Code de retour : $code ---"
+          if ($code -ne 0) {
+            Write-Error "L'exe a échoué au lancement (code $code). Voir la sortie ci-dessus."
+            exit 1
+          }
+          if (($output | Out-String) -notmatch "TEST OK") {
+            Write-Error "L'exe n'a pas affiché 'TEST OK'. Problème d'import dans le build."
+            exit 1
+          }
+          Write-Host "✅ L'exe se lance correctement et tous les modules sont chargés."
 
       - name: Publier le résultat
         uses: actions/upload-artifact@v4
