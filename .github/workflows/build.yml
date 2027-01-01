@@ -77,29 +77,42 @@ jobs:
           }
           Write-Host "Fichiers du build OK."
 
-      - name: TEST FINAL — lancer l'exe en mode --test
+      -      - name: TEST FINAL — lancer l'exe en mode --test
         run: |
           $exe = "dist\DARTEL\DARTEL.exe"
+          $resultFile = "dist\DARTEL\test_result.txt"
+
           if (-not (Test-Path $exe)) {
             Write-Error "DARTEL.exe introuvable après le build"
             exit 1
           }
-          Write-Host "Lancement de $exe --test ..."
-          $output = & $exe --test 2>&1
-          $code = $LASTEXITCODE
-          Write-Host "--- Sortie de l'exe ---"
-          Write-Host ($output | Out-String)
-          Write-Host "--- Code de retour : $code ---"
-          if ($code -ne 0) {
-            Write-Error "L'exe a échoué au lancement (code $code). Voir la sortie ci-dessus."
-            exit 1
-          }
-          if (($output | Out-String) -notmatch "TEST OK") {
-            Write-Error "L'exe n'a pas affiché 'TEST OK'. Problème d'import dans le build."
-            exit 1
-          }
-          Write-Host "✅ L'exe se lance correctement et tous les modules sont chargés."
 
+          if (Test-Path $resultFile) { Remove-Item $resultFile -Force }
+
+          Write-Host "Lancement de $exe --test ..."
+          $proc = Start-Process -FilePath $exe -ArgumentList "--test" -Wait -PassThru -NoNewWindow
+
+          Write-Host "--- Code de retour : $($proc.ExitCode) ---"
+
+          if (Test-Path $resultFile) {
+            $content = Get-Content $resultFile -Raw
+            Write-Host "--- Résultat du test ---"
+            Write-Host $content
+            if ($content -notmatch "TEST OK") {
+              Write-Error "L'exe a échoué au test d'import. Voir le contenu ci-dessus."
+              exit 1
+            }
+          } else {
+            Write-Error "Fichier test_result.txt introuvable. L'exe n'a probablement pas démarré correctement."
+            exit 1
+          }
+
+          if ($proc.ExitCode -ne 0) {
+            Write-Error "L'exe a retourné un code de sortie non nul ($($proc.ExitCode))."
+            exit 1
+          }
+
+          Write-Host "✅ L'exe se lance correctement et tous les modules sont chargés."
       - name: Publier le résultat
         uses: actions/upload-artifact@v4
         with:
