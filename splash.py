@@ -57,8 +57,8 @@ class SplashScreen(QWidget):
         self._load_sounds()
 
         self._steps = [
-            {"type": "text", "text": "CRÉÉ PAR LE STUDIO DARpot…", "hold": 800, "sound": "click"},
-            {"type": "text", "text": "LE STUDIO PRÉSENTE", "hold": 700, "sound": "click"},
+            {"type": "text", "text": "CRÃ‰Ã‰ PAR LE STUDIO DARpotâ€¦", "hold": 800, "sound": "click"},
+            {"type": "text", "text": "LE STUDIO PRÃ‰SENTE", "hold": 700, "sound": "click"},
             {"type": "logo", "text": "DARTEL", "hold": 1500, "sound": "ding"},
         ]
         self._current = -1
