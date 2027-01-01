@@ -13,6 +13,20 @@ jobs:
       - name: Checkout du code
         uses: actions/checkout@v4
 
+      - name: Vérifier les fichiers critiques dans le dépôt
+        run: |
+          $manquants = @()
+          foreach ($f in @("main.py","splash.py","config.py","downloader.py","main_window.py","requirements.txt","assets/logo.png")) {
+            if (-not (Test-Path $f)) { $manquants += $f }
+          }
+          if ($manquants.Count -gt 0) {
+            Write-Error ("Fichiers MANQUANTS dans le dépôt : " + ($manquants -join ", "))
+            Get-ChildItem -Recurse -Depth 2 | Select-Object FullName
+            exit 1
+          }
+          Write-Host "Tous les fichiers critiques sont présents."
+          Get-ChildItem assets -Recurse | Select-Object FullName
+
       - name: Installer Python
         uses: actions/setup-python@v5
         with:
@@ -24,9 +38,42 @@ jobs:
           pip install -r requirements.txt
           pip install pyinstaller
 
+      - name: Nettoyer les anciens builds
+        run: |
+          if (Test-Path build) { Remove-Item -Recurse -Force build }
+          if (Test-Path dist) { Remove-Item -Recurse -Force dist }
+          if (Test-Path DARTEL.spec) { Remove-Item -Force DARTEL.spec }
+
       - name: Compiler avec PyInstaller
         run: |
-          pyinstaller --noconfirm --windowed --name DARTEL --collect-all PySide6 --collect-all yt_dlp --add-data "assets;assets" main.py
+          pyinstaller --noconfirm --windowed --name DARTEL `
+            --paths . `
+            --hidden-import=splash `
+            --hidden-import=config `
+            --hidden-import=downloader `
+            --hidden-import=main_window `
+            --collect-all PySide6 `
+            --collect-all yt_dlp `
+            --add-data "assets;assets" `
+            main.py
+
+      - name: Vérifier que les modules et le logo sont dans le build
+        run: |
+          $ok = $true
+          if (-not (Test-Path "dist/DARTEL/_internal/assets/logo.png")) {
+            Write-Error "logo.png ABSENT du build"
+            $ok = $false
+          }
+          if (-not (Test-Path "dist/DARTEL/_internal/PySide6")) {
+            Write-Error "PySide6 ABSENT du build"
+            $ok = $false
+          }
+          if (-not $ok) {
+            Write-Host "=== Contenu de dist/DARTEL ==="
+            Get-ChildItem -Recurse dist/DARTEL -Depth 2 | Select-Object FullName
+            exit 1
+          }
+          Write-Host "Build vérifié : logo.png et PySide6 présents."
 
       - name: Publier le résultat
         uses: actions/upload-artifact@v4
