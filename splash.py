@@ -7,7 +7,11 @@ from PySide6.QtMultimedia import QSoundEffect
 
 
 def resource_path(rel):
-    base = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
+    """Chemin absolu d'une ressource, fonctionne en dev et en exe PyInstaller."""
+    try:
+        base = sys._MEIPASS
+    except AttributeError:
+        base = os.path.dirname(os.path.abspath(__file__))
     return os.path.join(base, rel)
 
 
@@ -100,12 +104,31 @@ class SplashScreen(QWidget):
             return
         self._run_step(self._steps[self._current])
 
+    def _load_logo(self):
+        """Tente plusieurs chemins pour trouver le logo (robustesse)."""
+        candidats = [
+            os.path.join("assets", "logo.png"),
+            os.path.join("assets", "logo.PNG"),
+            os.path.join("assets", "logo.jpg"),
+            os.path.join("assets", "logo.jpeg"),
+            "logo.png",
+        ]
+        for rel in candidats:
+            p = resource_path(rel)
+            if os.path.exists(p):
+                pix = QPixmap(p)
+                if not pix.isNull():
+                    return pix
+        return QPixmap()  # pixmap null si introuvable
+
     def _run_step(self, step):
         if step["type"] == "logo":
-            pix = QPixmap(resource_path(os.path.join("assets", "logo.png")))
+            pix = self._load_logo()
             if not pix.isNull():
                 self.logo_label.setPixmap(pix.scaledToHeight(190, Qt.SmoothTransformation))
                 self.logo_label.show()
+            else:
+                self.logo_label.hide()
             self.text_label.setText(step["text"])
             self.text_label.setFont(QFont("Segoe UI", 30, QFont.Bold))
             fade_in = 1000
@@ -122,7 +145,7 @@ class SplashScreen(QWidget):
         if self._skipped:
             return
         self._play(step.get("sound"))
-        QTimer.singleShot(step["hold"], lambda: self._fade_out())
+        QTimer.singleShot(step["hold"], self._fade_out)
 
     def _fade_out(self):
         if self._skipped:
